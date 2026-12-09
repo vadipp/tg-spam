@@ -75,7 +75,7 @@ This is the main spam detection module. It uses the list of spam and ham samples
 
 The analysis is active only if both ham and spam samples are present in the database.
 
-When a message contains quoted or reply-to content (e.g., from external channels), that text is concatenated with the main message and included in the analysis.
+Replies to messages known to be in the same chat (including replies across forum topics) are checked using only the sender's own text. Quoted and replied-to text from external or unknown origins is appended to the message for analysis, so external promotions are still checked. For appended content, a selected Telegram text quote takes precedence over the full replied-to text.
 
 Text that Telegram delivers outside the message body is checked as part of the message too: an image or file caption, an article (rich message), a checklist (its title and tasks), and a poll (its question, description, options and quiz explanation). A checklist or poll with no message text is checked on that content alone.
 

@@ -67,6 +67,8 @@ type Message struct {
 	WithSticker   bool `json:",omitempty"`
 	// WithExternalReply is true if the message replies to a message from another chat (external_reply)
 	WithExternalReply bool `json:",omitempty"`
+	// WithLocalReply is true only when the replied-to message is known to be in this chat.
+	WithLocalReply bool `json:",omitempty"`
 }
 
 // Entity represents one special entity in a text message.
