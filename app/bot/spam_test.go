@@ -1311,3 +1311,52 @@ func TestSpamFilterOnJoin(t *testing.T) {
 		})
 	}
 }
+
+func TestSpamFilter_OnMessageReplyContext(t *testing.T) {
+	tests := []struct {
+		name      string
+		text      string
+		quote     string
+		reply     string
+		local     bool
+		external  bool
+		wantMsg   string
+		wantQuote string
+		wantSpam  bool
+	}{
+		{name: "local attention reply", text: "@moderator", reply: "scam offer", local: true,
+			wantMsg: "@moderator"},
+		{name: "local selected quote", text: "Please review", quote: "scam offer", reply: "full scam offer", local: true,
+			wantMsg: "Please review"},
+		{name: "local quote without authored text", quote: "scam offer", local: true},
+		{name: "spam authored in a local reply", text: "scam offer", reply: "ordinary conversation", local: true,
+			wantMsg: "scam offer", wantSpam: true},
+		{name: "external selected quote", text: "See this", quote: "scam offer", reply: "full scam offer", external: true,
+			wantMsg: "See this\nscam offer", wantQuote: "scam offer", wantSpam: true},
+		{name: "external reply text", text: "See this", reply: "scam offer", external: true,
+			wantMsg: "See this\nscam offer", wantQuote: "scam offer", wantSpam: true},
+		{name: "unknown quote origin", text: "See this", quote: "scam offer",
+			wantMsg: "See this\nscam offer", wantQuote: "scam offer", wantSpam: true},
+		{name: "unknown reply origin", text: "See this", reply: "scam offer",
+			wantMsg: "See this\nscam offer", wantQuote: "scam offer", wantSpam: true},
+		{name: "external origin takes precedence", text: "See this", quote: "scam offer", local: true, external: true,
+			wantMsg: "See this\nscam offer", wantQuote: "scam offer", wantSpam: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			detector := &mocks.DetectorMock{CheckFunc: func(req spamcheck.Request) (bool, []spamcheck.Response) {
+				assert.Equal(t, tt.wantMsg, req.Msg)
+				assert.Equal(t, tt.wantQuote, req.Quote)
+				assert.Equal(t, tt.text, req.AuthoredText())
+				return strings.Contains(req.Msg, "scam offer"), nil
+			}}
+			filter := NewSpamFilter(detector, SpamConfig{Dry: true})
+			msg := Message{From: User{ID: 1}, Text: tt.text, Quote: tt.quote,
+				WithLocalReply: tt.local, WithExternalReply: tt.external}
+			msg.ReplyTo.Text = tt.reply
+			resp := filter.OnMessage(msg, false)
+			assert.Equal(t, tt.wantSpam, resp.Send)
+			require.Len(t, detector.CheckCalls(), 1)
+		})
+	}
+}

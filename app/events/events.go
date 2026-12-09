@@ -395,6 +395,10 @@ func transform(msg *tbapi.Message) *bot.Message {
 	if msg.ExternalReply != nil && (msg.ExternalReply.Chat == nil || msg.ExternalReply.Chat.ID != msg.Chat.ID) {
 		message.WithExternalReply = true
 	}
+	if msg.Chat.ID != 0 && !message.WithExternalReply {
+		message.WithLocalReply = (msg.ReplyToMessage != nil && msg.ReplyToMessage.Chat.ID == msg.Chat.ID) ||
+			(msg.ExternalReply != nil && msg.ExternalReply.Chat != nil && msg.ExternalReply.Chat.ID == msg.Chat.ID)
+	}
 	if msg.ReplyMarkup != nil { // detect attached keyboards/buttons
 		message.WithKeyboard = true
 	}

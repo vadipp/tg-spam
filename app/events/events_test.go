@@ -1456,3 +1456,41 @@ func TestRedactBotToken(t *testing.T) {
 		})
 	}
 }
+
+func TestTransformReplyOrigin(t *testing.T) {
+	tests := []struct {
+		name         string
+		chatID       int64
+		replyChatID  int64
+		external     *tbapi.ExternalReplyInfo
+		wantLocal    bool
+		wantExternal bool
+	}{
+		{name: "same chat", chatID: 42, replyChatID: 42, wantLocal: true},
+		{name: "other chat", chatID: 42, replyChatID: 99},
+		{name: "missing reply chat", chatID: 42},
+		{name: "missing both chat IDs"},
+		{name: "same chat across topics", chatID: 42,
+			external: &tbapi.ExternalReplyInfo{Chat: &tbapi.Chat{ID: 42}}, wantLocal: true},
+		{name: "external chat", chatID: 42,
+			external: &tbapi.ExternalReplyInfo{Chat: &tbapi.Chat{ID: 99}}, wantExternal: true},
+		{name: "hidden external origin", chatID: 42,
+			external: &tbapi.ExternalReplyInfo{}, wantExternal: true},
+		{name: "external origin overrides local reply", chatID: 42, replyChatID: 42,
+			external: &tbapi.ExternalReplyInfo{Chat: &tbapi.Chat{ID: 99}}, wantExternal: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			msg := &tbapi.Message{From: &tbapi.User{ID: 1}, Chat: tbapi.Chat{ID: tt.chatID},
+				Text: "Please review", Quote: &tbapi.TextQuote{Text: "suspicious promotion"},
+				ExternalReply: tt.external}
+			if tt.external == nil || tt.replyChatID != 0 {
+				msg.ReplyToMessage = &tbapi.Message{Chat: tbapi.Chat{ID: tt.replyChatID}, Text: "suspicious promotion"}
+			}
+			got := transform(msg)
+			assert.Equal(t, tt.wantLocal, got.WithLocalReply)
+			assert.Equal(t, tt.wantExternal, got.WithExternalReply)
+			assert.Equal(t, "suspicious promotion", got.Quote)
+		})
+	}
+}

@@ -81,18 +81,20 @@ func (s *SpamFilter) OnMessage(msg Message, checkOnly bool) (response Response) 
 	}
 	displayUsername := DisplayName(msg)
 
-	// include quoted/reply-to text in spam check - spammers use quotes from external channels to spread spam
-	// quote (TextQuote) takes precedence over ReplyTo.Text as it contains the actual quoted portion.
-	// the appended quote is also kept in quoteText so hard policy checks can drop it via Request.AuthoredText
+	// A local reply quotes another member's text, which must not be attributed to this sender.
+	// Keep checking external or unknown-origin quotes: spammers can use them to carry the promotion.
 	msgText := msg.Text
 	quoteText := ""
-	switch {
-	case msg.Quote != "":
-		quoteText = msg.Quote
-		msgText = msg.Text + "\n" + msg.Quote
-	case msg.ReplyTo.Text != "":
-		quoteText = msg.ReplyTo.Text
-		msgText = msg.Text + "\n" + msg.ReplyTo.Text
+	if !msg.WithLocalReply || msg.WithExternalReply {
+		switch {
+		case msg.Quote != "":
+			quoteText = msg.Quote
+		case msg.ReplyTo.Text != "":
+			quoteText = msg.ReplyTo.Text
+		}
+		if quoteText != "" {
+			msgText += "\n" + quoteText
+		}
 	}
 
 	// use channel identity for spam check when message is from a channel,
